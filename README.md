@@ -1,23 +1,13 @@
-# Haider Imran — portfolio
+# Haider Imran, portfolio
 
-A dependency-free, static portfolio with separate Home, Work, About, Beyond, and Contact views.
+Static portfolio site for data analyst roles: projects, skills, experience and a downloadable CV.
+Live at https://haiderimran-portfolio.vercel.app
 
-## Run locally
+- `index.html`, `styles.css`, `script.js`: the whole site, with no build step or dependencies.
+- `data.js`: daily mean PM2.5 for Islamabad (2,037 days), from [islamabad-pm25-analysis](https://github.com/haiderimran019/islamabad-pm25-analysis). Data: US Embassy monitor via OpenAQ.
+- `Haider_Imran_Data_Analyst_CV.pdf`: replace this file, keeping the name, to update the CV.
 
-Open `index.html` in a browser, or serve this folder with any static file server. No build step, application server, third-party script, or package installation is required.
+Run locally with `python3 -m http.server`, then open http://localhost:8000.
 
-## Projects and profile links
-
-The Work view links each project to its source repository and to a live site or paper when one is available. Items without a public deployment are labeled accordingly. The Beyond view includes hackathons, training, and links to open-source pull requests.
-
-The portrait and typefaces are local assets. The site does not load analytics, embeds, remote scripts, or remote fonts.
-
-The self-hosted Manrope and IBM Plex Mono font files are licensed under SIL Open Font License 1.1; their license texts are included in `assets/`.
-
-## Security and deployment
-
-This is a static, read-only site: it has no server-side code, user accounts, forms, APIs, or runtime dependencies. The page also applies a restrictive Content Security Policy, uses local assets, and opens external links with `noopener noreferrer`.
-
-`_headers` supplies response security headers on hosts that support the Netlify/Cloudflare Pages `_headers` format. `vercel.json` supplies the same headers on Vercel. GitHub Pages does **not** apply either hosting configuration file. The in-document Content Security Policy still applies there, but HTTP response headers (including `frame-ancestors`) must be configured at a compatible host or CDN.
-
-For publishing, enable HTTPS, require phishing-resistant MFA for GitHub and the domain registrar, limit repository and deployment permissions, protect the publishing branch, and keep an independent copy of the site. No static-site code can prevent an account, DNS, registrar, or hosting-provider compromise or guarantee uptime.
+Pushing to `main` publishes the site. `vercel.json` and `_headers` set the security headers.
+Figtree and Gelasio are self-hosted under the SIL Open Font License; licences are in `assets/`.

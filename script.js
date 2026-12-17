@@ -1,145 +1,123 @@
-const root = document.documentElement;
-const pageLinks = document.querySelectorAll(".page-link");
-const views = document.querySelectorAll("[data-view]");
-const siteNav = document.querySelector(".site-nav");
-const menuToggle = document.querySelector(".menu-toggle");
-const themeToggle = document.querySelector(".theme-toggle");
-const themeLabel = document.querySelector(".theme-label");
+"use strict";
+(() => {
+  const data = window.PM25;
+  const canvas = document.getElementById("days");
+  const limit = document.getElementById("limit");
+  const out = document.getElementById("limit-out");
+  const sentence = document.getElementById("sentence");
+  const tip = document.getElementById("tip");
+  const presets = [...document.querySelectorAll(".presets button")];
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const MAX = 256, LEFT = 46, FOOT = 26;
 
-const setTheme = (theme, save = true) => {
-  const nextTheme = theme === "light" ? "light" : "dark";
-  root.dataset.theme = nextTheme;
-  themeToggle?.setAttribute("aria-pressed", String(nextTheme === "dark"));
-  themeToggle?.setAttribute(
-    "aria-label",
-    nextTheme === "dark" ? "Switch to light theme" : "Switch to dark theme",
-  );
-  if (themeLabel) themeLabel.textContent = nextTheme === "dark" ? "LIGHT MODE" : "DARK MODE";
-  document.querySelector('meta[name="theme-color"]')?.setAttribute(
-    "content",
-    nextTheme === "dark" ? "#141923" : "#f5f4f0",
-  );
+  if (data && canvas) {
+    const years = Object.keys(data);
+    const all = years.flatMap((y) => data[y]).filter((v) => v !== null);
+    const ctx = canvas.getContext("2d");
+    let w = 0, h = 0, hover = null;
 
-  if (!save) return;
-  try {
-    localStorage.setItem("haider-portfolio-theme", nextTheme);
-  } catch (error) {
-    console.warn("Theme preference could not be saved in this browser.", error);
+    const draw = () => {
+      const dpr = window.devicePixelRatio || 1;
+      const at = Number(limit.value);
+      const row = (h - FOOT) / years.length;
+      const step = (w - LEFT) / 366;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      ctx.font = "500 14px Figtree, sans-serif";
+      years.forEach((y, r) => {
+        const base = (r + 1) * row;
+        ctx.fillStyle = "#dbe7f8";
+        ctx.textAlign = "left";
+        ctx.fillText(y, 0, base - 2);
+        ctx.fillStyle = "#2f5c9c";
+        ctx.fillRect(LEFT, base, w - LEFT, 1);
+        data[y].forEach((v, d) => {
+          if (v === null) return;
+          const bar = Math.max(1.5, (v / MAX) * (row - 5));
+          const on = hover && hover.r === r && hover.d === d;
+          ctx.fillStyle = on ? "#ffffff" : v > at ? "#f47230" : "#6aa3ea";
+          ctx.fillRect(LEFT + d * step, base - bar, Math.max(step * 0.82, 0.7), bar);
+        });
+      });
+      ctx.fillStyle = "#bdd0ec";
+      const every = w < 560 ? 3 : 1;
+      MONTHS.forEach((m, i) => {
+        if (i % every) return;
+        const d = (Date.UTC(2024, i, 1) - Date.UTC(2024, 0, 1)) / 864e5;
+        ctx.fillText(m, LEFT + d * step, h - 4);
+      });
+    };
+
+    const update = () => {
+      const at = Number(limit.value);
+      const n = all.filter((v) => v > at).length;
+      const p = (n / all.length) * 100;
+      const share = p > 0 && p < 1 ? "Under 1%" : `${Math.round(p)}%`;
+      out.textContent = at;
+      sentence.textContent = `${share} of days were above ${at} µg/m³${at === 15 ? ", the WHO daily guideline" : ""}.`;
+      limit.setAttribute("aria-valuetext", `${at} micrograms per cubic metre`);
+      presets.forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.v) === at)));
+      draw();
+    };
+
+    const size = () => {
+      const box = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      w = box.width; h = box.height;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      draw();
+    };
+
+    const clear = () => { hover = null; tip.hidden = true; draw(); };
+    const point = (e) => {
+      const box = canvas.getBoundingClientRect();
+      const x = e.clientX - box.left, y = e.clientY - box.top;
+      const r = Math.floor(y / ((h - FOOT) / years.length));
+      let d = Math.floor((x - LEFT) / ((w - LEFT) / 366));
+      const list = data[years[r]];
+      if (!list || d < 0 || d >= list.length) return clear();
+      if (list[d] === null) {
+        const near = [1, -1, 2, -2, 3, -3].find((k) => list[d + k] != null);
+        if (near === undefined) return clear();
+        d += near;
+      }
+      hover = { r, d };
+      const date = new Date(Date.UTC(Number(years[r]), 0, 1 + d));
+      tip.textContent = `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${years[r]}: ${Math.round(list[d])} µg/m³`;
+      tip.hidden = false;
+      const left = Math.min(Math.max(x - tip.offsetWidth / 2, 0), w - tip.offsetWidth);
+      const top = r === 0 ? (h - FOOT) / years.length + 8 : r * ((h - FOOT) / years.length) - 34;
+      tip.style.transform = `translate(${left}px, ${top}px)`;
+      draw();
+    };
+
+    canvas.addEventListener("pointermove", point);
+    canvas.addEventListener("pointerdown", point);
+    canvas.addEventListener("pointerleave", clear);
+    limit.addEventListener("input", update);
+    presets.forEach((b) => b.addEventListener("click", () => { limit.value = b.dataset.v; update(); }));
+    new ResizeObserver(size).observe(canvas);
+    document.fonts?.ready.then(draw);
+    size();
+    update();
   }
-};
 
-let savedTheme = null;
-try {
-  savedTheme = localStorage.getItem("haider-portfolio-theme");
-} catch (error) {
-  console.warn("Saved theme preference is unavailable in this browser.", error);
-}
+  const filters = [...document.querySelectorAll(".filters button")];
+  const projects = [...document.querySelectorAll(".proj")];
+  filters.forEach((b) => b.addEventListener("click", () => {
+    filters.forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+    projects.forEach((p) => { p.hidden = b.dataset.f !== "all" && !p.dataset.tags.split(" ").includes(b.dataset.f); });
+  }));
 
-setTheme(
-  savedTheme === "light" || savedTheme === "dark"
-    ? savedTheme
-    : window.matchMedia("(prefers-color-scheme: light)").matches
-      ? "light"
-      : "dark",
-  false,
-);
-
-themeToggle?.addEventListener("click", () => {
-  setTheme(root.dataset.theme === "dark" ? "light" : "dark");
-});
-
-const routeNames = new Set([...views].map((view) => view.dataset.view));
-const routeFromHash = () => {
-  const candidate = window.location.hash.slice(1);
-  return routeNames.has(candidate) ? candidate : "home";
-};
-
-const showPage = (page, updateHistory = false) => {
-  const nextPage = routeNames.has(page) ? page : "home";
-  views.forEach((view) => {
-    const active = view.dataset.view === nextPage;
-    view.hidden = !active;
-    view.classList.toggle("is-active", active);
-  });
-  document.querySelector(`[data-view="${nextPage}"] h1`)?.focus({ preventScroll: true });
-  pageLinks.forEach((link) => {
-    if (link.closest(".site-nav")) {
-      if (link.dataset.page === nextPage) link.setAttribute("aria-current", "page");
-      else link.removeAttribute("aria-current");
+  const copy = document.getElementById("copy");
+  copy?.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText("thehaiderimran19@gmail.com");
+      copy.textContent = "Email copied";
+    } catch {
+      copy.textContent = "Select the address to copy it";
     }
+    setTimeout(() => { copy.textContent = "Copy email"; }, 2500);
   });
-  siteNav?.classList.remove("is-open");
-  menuToggle?.setAttribute("aria-expanded", "false");
-  menuToggle?.setAttribute("aria-label", "Open navigation");
-  document.title = `${nextPage === "home" ? "Haider Imran" : `${nextPage[0].toUpperCase()}${nextPage.slice(1)} — Haider Imran`} · Data Science & AI`;
-
-  if (updateHistory && window.location.hash !== `#${nextPage}`) {
-    window.history.pushState({ page: nextPage }, "", `#${nextPage}`);
-  }
-  window.scrollTo(0, 0);
-};
-
-pageLinks.forEach((link) => {
-  link.addEventListener("click", (event) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    showPage(link.dataset.page, true);
-  });
-});
-
-window.addEventListener("popstate", () => showPage(routeFromHash()));
-showPage(routeFromHash());
-
-menuToggle?.addEventListener("click", () => {
-  const isOpen = menuToggle.getAttribute("aria-expanded") === "true";
-  menuToggle.setAttribute("aria-expanded", String(!isOpen));
-  menuToggle.setAttribute("aria-label", isOpen ? "Open navigation" : "Close navigation");
-  siteNav?.classList.toggle("is-open", !isOpen);
-});
-
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && siteNav?.classList.contains("is-open")) {
-    siteNav.classList.remove("is-open");
-    menuToggle?.setAttribute("aria-expanded", "false");
-    menuToggle?.setAttribute("aria-label", "Open navigation");
-    menuToggle?.focus();
-  }
-});
-
-const projectRows = [...document.querySelectorAll(".project-row")];
-const filterButtons = document.querySelectorAll(".filter-button");
-const searchInput = document.querySelector("#project-search");
-const resultsCount = document.querySelector("#results-count");
-const emptyState = document.querySelector("#empty-state");
-let activeFilter = "all";
-
-const filterProjects = () => {
-  const searchTerm = searchInput?.value.trim().toLocaleLowerCase() ?? "";
-  let visibleCount = 0;
-
-  projectRows.forEach((project) => {
-    const matchesFilter = activeFilter === "all" || project.dataset.kind === activeFilter;
-    const matchesSearch = project.dataset.search?.includes(searchTerm) ?? false;
-    const visible = matchesFilter && matchesSearch;
-    project.hidden = !visible;
-    if (visible) visibleCount += 1;
-  });
-
-  if (resultsCount) resultsCount.textContent = `Showing ${visibleCount} of ${projectRows.length} projects`;
-  if (emptyState) emptyState.hidden = visibleCount > 0;
-};
-
-filterButtons.forEach((button) => {
-  button.addEventListener("click", () => {
-    activeFilter = button.dataset.filter ?? "all";
-    filterButtons.forEach((filterButton) => {
-      const selected = filterButton === button;
-      filterButton.classList.toggle("is-active", selected);
-      filterButton.setAttribute("aria-pressed", String(selected));
-    });
-    filterProjects();
-  });
-});
-
-searchInput?.addEventListener("input", filterProjects);
-filterProjects();
+})();
