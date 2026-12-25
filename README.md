@@ -1,6 +1,6 @@
 # Haider Imran, portfolio
 
-Static portfolio site for data analyst roles: projects, skills, experience and a downloadable CV.
+Static portfolio site for data engineering and data analyst roles: projects, skills, experience and a downloadable CV.
 Live at https://haiderimran-portfolio.vercel.app
 
 - `index.html`, `styles.css`, `script.js`: the whole site, with no build step or dependencies.
